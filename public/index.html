@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ShotAgent · Local studio</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header><div class="wrap row">
+    <a href="#" class="brand" aria-label="ShotAgent home">
+      <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
+        <rect width="40" height="40" rx="11" fill="#173c33"/>
+        <path d="M8 19h24v10q0 3-3 3H11q-3 0-3-3Zm-1-7 23-5 1 6-23 5Z" fill="#ccf47c"/>
+        <path d="m13 10 4 6m4-8 4 6" stroke="#173c33" stroke-width="3"/>
+        <path d="M17 21v9l8-4.5Z" fill="#173c33"/>
+      </svg>ShotAgent
+    </a>
+    <div id="projects"></div>
+    <span class="spacer"></span>
+    <span class="local"><i></i> Local mocks</span>
+    <a class="button small" id="new" href="#" hidden>+ New project</a>
+  </div></header>
+  <main class="wrap" id="app"></main>
+  <dialog id="editor"></dialog>
+  <div role="alert" id="notice" hidden></div>
+</body>
+</html>
