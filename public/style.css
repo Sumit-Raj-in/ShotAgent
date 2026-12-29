@@ -148,6 +148,15 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 19px 0 }
 .record + .record { border-top: 1px solid var(--line) }
 .record > div { min-width: 0 }
 .record details { font-size: 13px }
+.eval-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start }
+.eval-score { font-size: 34px; letter-spacing: -1px }
+.eval-check { margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--line) }
+.eval-check p { font-size: 14px; margin: 5px 0; color: var(--muted) }
+.eval-check .warning { color: #942f27 }
+.sample-result { margin: 4px 0; font-size: 14px }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px 16px }
+.swatch { display: inline-block; vertical-align: middle; width: 16px; height: 16px; border: 1px solid #0003; border-radius: 5px; margin: 0 5px }
+.eval-grid .actions { margin: 18px 0 12px }
 pre { white-space: pre-wrap; overflow-wrap: anywhere }
 dialog { color: inherit; padding: 26px; width: min(530px, 95%); max-height: 88vh }
 dialog::backdrop { background: #122d27a8 }
@@ -156,7 +165,7 @@ dialog label, dialog .row { margin-bottom: 12px }
 #notice { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); background: #812e24; color: white; border-radius: 10px; padding: 14px 20px }
 @media (max-width: 970px) {
   .steps, .assets, .briefs, .exports { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .workspace { grid-template-columns: 1fr }
+  .workspace, .eval-grid { grid-template-columns: 1fr }
   #create { padding: 0 }
   .welcome { gap: 4% }
   .large { gap: 10px; padding: 0 15px }

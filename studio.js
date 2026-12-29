@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { constraints, planSeries, requireInput, sceneFields, shotAction, text, validateShots, write } from './story.js';
 import { mediaStore } from './media.js';
+import { evaluateStory } from './evals.js';
 
 const maxAttempts = 3;
 const kind = slot => slot.split(':')[0];
@@ -38,6 +39,10 @@ export class Studio {
         current INTEGER NOT NULL DEFAULT 1, UNIQUE(project,slot,version)
       );
       CREATE UNIQUE INDEX IF NOT EXISTS head ON revisions(project,slot) WHERE current=1;
+      CREATE TABLE IF NOT EXISTS evaluations (
+        project TEXT REFERENCES projects, slot TEXT NOT NULL, revisionIds TEXT NOT NULL,
+        report TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(project,slot,revisionIds)
+      );
       CREATE TABLE IF NOT EXISTS jobs (
         id TEXT PRIMARY KEY, project TEXT REFERENCES projects, slot TEXT NOT NULL, inputs TEXT NOT NULL,
         status TEXT NOT NULL, attempts INTEGER DEFAULT 0, lease TEXT, error TEXT, fault TEXT, payload TEXT,
@@ -48,6 +53,9 @@ export class Studio {
       UPDATE jobs SET lease=NULL, status=CASE WHEN attempts < ${maxAttempts} THEN 'queued' ELSE 'failed' END,
         error='Worker interrupted' WHERE status='running';
     `);
+    const unscored = this.db.prepare(`SELECT project FROM revisions r WHERE slot='series' AND current=1
+      AND NOT EXISTS (SELECT 1 FROM evaluations e WHERE e.project=r.project AND e.slot='story:1')`).all();
+    for (const { project } of unscored) this.transaction(() => this.evaluateScripts(project));
   }
 
   transaction(fn) {
@@ -95,6 +103,13 @@ export class Studio {
     const project = this.project(id);
     const revisions = this.revisions(id);
     const selected = revisions.filter(r => r.current);
+    const currentIds = new Set(selected.map(r => r.id));
+    const evaluations = this.db.prepare('SELECT * FROM evaluations WHERE project=? ORDER BY rowid').all(id)
+      .map(row => {
+        const revisionIds = JSON.parse(row.revisionIds);
+        return { slot: row.slot, revisionIds, created: row.created,
+          current: revisionIds.every(key => currentIds.has(key)), ...JSON.parse(row.report) };
+      });
     const jobs = this.jobs(id);
     const ofKind = name => selected.filter(r => kind(r.slot) === name);
     const impact = {};
@@ -110,7 +125,7 @@ export class Studio {
     const first = revisions.find(r => kind(r.slot) === 'frame');
     const final = ofKind('export');
     const total = ofKind('plan').length || project.count * 3;
-    return { ...project, revisions, jobs, impact, progress: {
+    return { ...project, revisions, jobs, impact, evaluations, progress: {
       total, frames: ofKind('frame').length, clips: ofKind('clip').length,
       accepted: ofKind('clip').filter(r => r.approved && !r.issue).length, exports: final.length,
       storyboardMs: first ? first.created - project.created : null,
@@ -125,12 +140,29 @@ export class Studio {
     return this.media.path(project, revision, kind(row.slot));
   }
 
+  recordEvaluation(project, slot, revisionIds, report) {
+    this.db.prepare('INSERT INTO evaluations(project,slot,revisionIds,report,created) VALUES(?,?,?,?,?)')
+      .run(project, slot, JSON.stringify(revisionIds), JSON.stringify(report), Date.now());
+  }
+
+  evaluateScripts(project, changedEpisode) {
+    const heads = new Map(this.revisions(project, true).map(r => [r.slot, r]));
+    const series = heads.get('series');
+    for (const { n } of series.body.episodes) {
+      if (changedEpisode !== undefined && n !== changedEpisode) continue;
+      const scenes = [1, 2].map(i => heads.get(`scene:${n}:${i}`));
+      const report = evaluateStory(series.body.episodes, n, scenes.map(scene => scene.body));
+      this.recordEvaluation(project, `story:${n}`, [series.id, ...scenes.map(scene => scene.id)], report);
+    }
+  }
+
   insert(project, rev) {
     const now = Date.now();
     this.db.prepare(`INSERT INTO revisions(id,project,slot,version,body,inputs,approved,issue,created)
       SELECT ?,?,?,coalesce(max(version),0)+1,?,?,?,?,? FROM revisions WHERE project=? AND slot=?`)
       .run(rev.id, project, rev.slot, JSON.stringify(rev.body), JSON.stringify(rev.inputs),
         rev.approved ? now : null, rev.issue, now, project, rev.slot);
+    if (rev.evaluation) this.recordEvaluation(project, rev.slot, [rev.id, ...rev.inputs], rev.evaluation);
   }
 
   invalidate(project, root, keepRoot = false) {
@@ -215,6 +247,7 @@ export class Studio {
           const plans = heads.filter(r => r.inputs.includes(revision) && kind(r.slot) === 'plan');
           this.invalidate(project, revision);
           this.insert(project, scene);
+          this.evaluateScripts(project, Number(ep));
           for (const plan of plans) {
             const body = { ...plan.body, location: scene.body.location };
             if (scene.body.action !== rev.body.action || body.action === shotAction(rev.body, body.number)) {
@@ -298,20 +331,30 @@ export class Studio {
       const carry = plan.body.carry ? refs.pop() : null;
       const frame = item(slot, { plan: plan.id }, inputs, false);
       await writeFile(file(frame), await this.media.frame(project, key, plan.body, refs, carry));
-      return [frame];
+      const lead = refs.find(ref => ref.slot === 'asset:lead');
+      return this.checkMedia(frame, file(frame), this.media.evaluateFrame(file(frame), plan.body.number, lead.body.color));
     }
     if (stage === 'clip') {
       if (fault === 'fail') throw new Error('Simulated video provider failure. Retry this job.');
       const plan = resolve(resolve(inputs[0]).body.plan).body;
-      const defect = fault === 'defect';
-      const clip = item(slot, { duration: plan.duration }, inputs, false,
-        defect ? 'Simulated continuity defect: shirt turns pink halfway through.' : null);
-      await this.media.clip(project, inputs[0], plan, defect, file(clip));
-      return [clip];
+      const clip = item(slot, { duration: plan.duration }, inputs, false);
+      await this.media.clip(project, inputs[0], plan, fault === 'defect', file(clip));
+      return this.checkMedia(clip, file(clip), this.media.evaluateClip(file(clip), project, inputs[0], plan));
     }
     const output = item(slot, { timeline: inputs }, inputs);
     await this.media.assemble(inputs, file(output));
     return [output];
+  }
+
+  async checkMedia(rev, file, evaluation) {
+    try {
+      rev.evaluation = await evaluation;
+    } catch (error) {
+      await rm(file, { force: true });
+      throw new Error(`Visual eval failed: ${error.message}`, { cause: error });
+    }
+    if (rev.evaluation.decision === 'block') rev.issue = rev.evaluation.checks[0].evidence;
+    return [rev];
   }
 
   finish(job, result) {
@@ -327,6 +370,7 @@ export class Studio {
       }
       if (kind(job.slot) === 'asset') this.invalidate(project, inputs[0]);
       for (const rev of result) this.insert(project, rev);
+      if (job.slot === 'series') this.evaluateScripts(project);
       this.schedule(project);
       return true;
     });

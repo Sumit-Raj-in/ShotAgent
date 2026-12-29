@@ -14,11 +14,12 @@ const icons = {
   retry: 'M4 11a8 8 0 1 1 2 7M4 5v6h6',
   play: 'M6 4l14 8-14 8Z',
   history: 'M4 11a8 8 0 1 1 2 7M4 5v6h6M12 8v5l3 1',
+  evals: 'M9 5h12M9 12h12M9 19h12M2 5l2 2 3-4M2 12l2 2 3-4M2 19l2 2 3-4',
   spark: 'M10 4Q10 12 2 13Q10 14 10 22Q11 14 19 13Q11 12 10 4ZM19 2v6M16 5h6',
   download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
 };
 const icon = key => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[key]}"/></svg>`;
-const tabs = [['Story & script', 'book'], ['References', 'image'], ['Storyboard', 'film'], ['Exports', 'play'], ['History', 'history']];
+const tabs = [['Story & script', 'book'], ['References', 'image'], ['Storyboard', 'film'], ['Exports', 'play'], ['Evals', 'evals'], ['History', 'history']];
 let studio, heads, byId, example, tab, ep, shot, preview, busy, timer, noticeTimer, generation = 0;
 const media = r => `/api/projects/${studio.id}/media/${r.id}`;
 const link = (rev, label) => `<a href="${media(rev)}" target="_blank" rel="noopener">${label}</a>`;
@@ -29,8 +30,16 @@ const pending = job => ['running', 'queued'].includes(job.status);
 const work = slot => studio.jobs.find(j => j.slot === slot && (pending(j) || j.status === 'failed'));
 const clean = r => r && !r.issue && !r.approved;
 const ready = type => Object.values(heads).filter(r => r.slot.startsWith(`${type}:`) && clean(r));
+const currentEval = slot => studio.evaluations.find(r => r.current && r.slot === slot);
+const verdict = decision => status(decision, { pass: 'green', review: 'gold', block: 'red' }[decision]);
+const score = report => `${Math.round(report.score * 100)}%`;
 const btn = (action, label, id = '', cls = 'small') =>
   `<button type="button" class="${cls}" data-act="${action}" data-key="${id}">${label}</button>`;
+
+function evalLink(slot) {
+  const report = currentEval(slot);
+  return report ? btn('tab', `Mock eval · ${score(report)} ${verdict(report.decision)}`, 4, 'plain') : '';
+}
 
 function notice(message) {
   const box = el('#notice');
@@ -156,7 +165,8 @@ function script() {
     `<button data-act="episode" data-key="${b.n}" class="panel brief ${b.n === ep ? 'chosen' : ''}">
       <span class="eyebrow">Episode ${pad(b.n)}</span><h3>${esc(b.title)}</h3><p>${esc(b.brief)}</p>
       <span class="fact"><b>Introduces</b> &nbsp;${esc(b.fact)}</span></button>`).join('')}</div>
-    <div class="row section"><h2>${pad(ep)} &nbsp; ${esc(e.title)}</h2>${btn('tab', `View storyboard ${icon('arrow')}`, 2)}</div>
+    <div class="row section"><h2>${pad(ep)} &nbsp; ${esc(e.title)}</h2><span class="spacer"></span>
+      ${evalLink(`story:${ep}`)}${btn('tab', `View storyboard ${icon('arrow')}`, 2)}</div>
     <p><b>At the start:</b> ${e.prior.length ? esc(e.prior.join(' ')) : 'No established facts yet.'}</p>
     ${[1, 2].map(n => {
       const scene = heads[`scene:${ep}:${n}`];
@@ -236,6 +246,7 @@ function storyboard() {
         <hr><div class="row"><b>${selected === clip && clip ? 'Clip' : 'Frame'} review</b>
           ${selected === frame && frame?.approved && !frame.issue ? status('Approved', 'green') : phase(frame, clip)}</div>
         ${selected?.issue ? `<p class="warning">${esc(selected.issue)}</p>` : ''}
+        ${selected ? evalLink(selected.slot) : ''}
         <div class="actions">${clean(selected) ? btn('approve', selected === clip ? 'Accept clip' : 'Approve & render', selected.id, 'primary small') : ''}
           ${selected ? btn('retry', `${icon('retry')} Retry ${selected === clip ? 'clip' : 'frame'}`, selected.id) : ''}
           ${selected && !selected.issue ? btn('flag', 'Flag', selected.id) : ''}</div>
@@ -258,6 +269,67 @@ function exportsView() {
         <a href="${media(r)}" class="button primary" download="synthetic-episode-${e.n}-v${r.version}.mp4">${icon('download')} Download MP4</a>` :
         `<div class="empty">${waiting(`export:${e.n}`)} · Accept all three clips</div>${btn('board', 'Review episode', e.n)}`}</article>`;
     }).join('')}</div>`;
+}
+
+function checks(report) {
+  return report.checks.map(c => `<div class="eval-check">
+    <div class="row"><b>${esc(c.rule)}</b>${verdict(c.outcome)}</div>
+    <p>${esc(c.evidence)}</p></div>`).join('');
+}
+
+function visualResult(rev) {
+  const report = currentEval(rev.slot);
+  const label = `${rev.slot.startsWith('clip:') ? 'Clip' : 'Frame'} v${rev.version}`;
+  if (!report) return `<p>${label} · Created before evals. Retry to evaluate.</p>`;
+  return `<div class="row sample-result">${link(rev, label)}<span>${score(report)} ${verdict(report.decision)}</span></div>`;
+}
+
+function colours(report) {
+  const swatch = color => `<span class="swatch" style="background:${esc(color)}"></span>${esc(color)}`;
+  return `<div class="swatches"><small>Expected ${swatch(report.expected)}</small><small>Observed ${swatch(report.observed)}</small></div>`;
+}
+
+function evals() {
+  const story = currentEval(`story:${ep}`);
+  const archived = studio.evaluations.filter(r => !r.current && Number(r.slot.split(':')[1]) === ep).reverse();
+  const next = heads.series.body.episodes[ep];
+  const first = heads[`scene:${ep}:1`];
+  return `<div class="row"><h2>Mock evals</h2>${episodeTabs()}</div>
+    <p>Local rules, not an AI judge. Reports update when a scene changes or a new frame or clip is generated.</p>
+    <div class="eval-grid">
+      <section class="panel">
+        <div class="row"><h3>Story quality</h3>${verdict(story.decision)}</div>
+        <div class="row"><strong class="eval-score">${score(story)}</strong>
+          <small>${story.checks.filter(c => c.outcome === 'pass').length} of ${story.checks.length} checks passed</small></div>
+        <progress aria-label="Story quality" value="${story.score}" max="1"></progress>
+        <p><b>Brief:</b> ${esc(episode().brief)}</p>
+        <p>Review suggestions are advisory. The creator decides what to revise.</p>
+        ${checks(story)}
+        <div class="actions">${btn('tab', 'Review script', 0)}
+          ${next ? btn('reveal', 'Try early reveal', first.id, 'plain') : ''}</div>
+        <small>${story.rubricVersion} · ${story.revisionIds.slice(1).map(id => revision(byId[id])).join(' + ')}</small>
+      </section>
+      <section class="panel">
+        <h3>Visual continuity</h3>
+        <p>We compare the shirt to its reference, then every video frame to the approved image. Small compression shifts are OK. A mismatch blocks acceptance.</p>
+        ${episode().order.map(n => {
+          const frame = heads[frameSlot(n)], clip = heads[`clip:${ep}:${n}`];
+          const report = currentEval((clip ?? frame)?.slot);
+          return `<article class="eval-check">
+            <div class="row"><b>Shot ${pad(n)}</b>${btn('shot', `Open shot ${icon('arrow')}`, n, 'plain')}</div>
+            ${frame ? visualResult(frame) : `<small>Frame: ${waiting(frameSlot(n))}</small>`}
+            ${clip ? visualResult(clip) : '<small>No clip to evaluate yet.</small>'}
+            ${report ? `<p class="${report.decision === 'block' ? 'warning' : ''}">${esc(report.checks[0].evidence)}</p>
+              ${colours(report)}` : ''}
+          </article>`;
+        }).join('')}
+      </section>
+    </div>
+    ${archived.length ? `<details class="panel records"><summary>Previous reports for episode ${pad(ep)} (${archived.length})</summary>
+      ${archived.map(r => `<details class="eval-check"><summary>${r.slot.startsWith('story:') ? 'Story quality' : revision(byId[r.revisionIds[0]])} · ${score(r)} ${verdict(r.decision)}</summary>
+        <small>${esc(r.rubricVersion)} · ${r.revisionIds.map(id => revision(byId[id])).join(' + ')}</small>
+        ${checks(r)}${r.expected ? colours(r) : ''}</details>`).join('')}
+    </details>` : ''}`;
 }
 
 function history() {
@@ -288,7 +360,7 @@ function render() {
     ${failures.map(j => `<div class="row warning"><span><b>${j.slot} failed</b> · ${esc(j.error)}</span>
       ${j.canRetry ? btn('retryJob', 'Retry job', j.id) : 'Retry limit reached'}</div>`).join('')}
     ${heads.series ? `<nav>${tabs.map(([label, key], index) => btn('tab', `${icon(key)} ${label}`, index, tab === index ? 'selected' : '')).join('')}</nav>
-      ${[script, references, storyboard, exportsView, history][tab]()}` :
+      ${[script, references, storyboard, exportsView, evals, history][tab]()}` :
       `<div class="empty">${failures.length ? 'Review the failed job above.' : 'Planning scenes and preparing references…'}<p>${esc(studio.idea)}</p>Job ${studio.jobs[0].id}</div>`}`;
   if (oldVideo && !oldVideo.paused) app.querySelector(`video[src="${oldVideo.getAttribute('src')}"]`)?.replaceWith(oldVideo);
 }
@@ -301,7 +373,9 @@ function edit(action, rev) {
   const titles = { editScene: 'Edit scene', editPlan: 'Edit shot', replaceAsset: 'Replace reference', flag: 'Flag continuity' };
   let fields;
   if (action === 'editScene') {
+    const previous = studio.revisions.find(r => r.slot === rev.slot && r.version === rev.version - 1);
     fields = field('location', 'Location') + field('action', 'Action', 600) + field('dialogue', 'Dialogue', 500) +
+      (previous ? btn('restoreLine', 'Use previous dialogue', previous.id, 'plain') : '') +
       '<p>Saving replans this scene’s frames and retires dependent clips and exports. Series facts stay fixed.</p>';
   } else if (action === 'editPlan') {
     fields = field('camera', 'Camera') + field('action', 'Action', 600) + field('start', 'Starting state') +
@@ -348,14 +422,25 @@ document.addEventListener('click', event => {
   if (act === 'minus') return el('#count').stepDown();
   if (act === 'plus') return el('#count').stepUp();
   if (act === 'close') return editor.close();
+  if (act === 'restoreLine') return editor.querySelector('[name=dialogue]').value = byId[key].body.dialogue;
+  if (act === 'reveal') {
+    edit('editScene', byId[key]);
+    const line = editor.querySelector('[name=dialogue]');
+    line.value = `Narrator: ${heads.series.body.episodes[ep].fact}`;
+    line.focus();
+    line.select();
+    return;
+  }
   if (['editScene', 'editPlan', 'replaceAsset', 'flag'].includes(act)) return edit(act, byId[key]);
   if (act === 'tab') tab = +key;
   else if (act === 'episode' || act === 'board') {
     ep = +key;
     shot = 1;
     if (act === 'board') tab = 2;
-  } else if (act === 'shot') shot = +key;
-  else if (act !== 'preview') {
+  } else if (act === 'shot') {
+    shot = +key;
+    tab = 2;
+  } else if (act !== 'preview') {
     const request = { action: act, revision: key };
     if (['frames', 'clips', 'approve'].includes(act)) {
       request.action = 'approve';

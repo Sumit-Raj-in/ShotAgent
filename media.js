@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import ffmpeg from '@ffmpeg-installer/ffmpeg';
 import { renderAsync } from '@resvg/resvg-js';
+import { evaluateShirt } from './evals.js';
 
 const run = promisify(execFile);
 const fps = 12;
@@ -77,9 +78,35 @@ function placeToken(buffer, position) {
   return image(buffer, x, y, size, size);
 }
 
+// Sample a solid patch below the shirt emblem on the synthetic cards.
+async function shirtSamples(file, number, count) {
+  const [x, y, size] = layout[number - 1].lead;
+  const crop = `crop=12:12:${Math.round(x + size / 2) - 6}:${Math.round(y + size * 0.62) - 6}`;
+  const { stdout } = await encode(['-threads', '1', '-i', file, '-vf', crop, '-vsync', '0',
+    '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']);
+  const pixels = 12 * 12;
+  if (stdout.length !== count * pixels * 3) throw new Error(`Visual eval expected ${count} frame(s).`);
+  return Array.from({ length: count }, (_, index) => {
+    const sum = [0, 0, 0];
+    const offset = index * pixels * 3;
+    for (let i = 0; i < pixels * 3; i++) sum[i % 3] += stdout[offset + i];
+    return sum.map(value => Math.round(value / pixels));
+  });
+}
+
 export function mediaStore(root) {
   const path = (project, id, kind) => join(root, project, `${id}.${['clip', 'export'].includes(kind) ? 'mp4' : 'png'}`);
   const asset = (key, color, park) => png(key === 'place' ? landscape(color, park) : token(key, color, park));
+
+  async function evaluateFrame(file, number, color) {
+    const expected = [...Buffer.from(color.slice(1), 'hex')];
+    return evaluateShirt(expected, await shirtSamples(file, number, 1), fps);
+  }
+
+  async function evaluateClip(file, project, frameId, plan) {
+    const [expected] = await shirtSamples(path(project, frameId, 'frame'), plan.number, 1);
+    return evaluateShirt(expected, await shirtSamples(file, plan.number, fps * plan.duration), fps);
+  }
 
   async function frame(project, episode, plan, refs, carry) {
     const layers = await Promise.all(refs.map(async ref => {
@@ -132,5 +159,5 @@ export function mediaStore(root) {
       await rm(list, { force: true });
     }
   }
-  return { path, asset, frame, clip, assemble };
+  return { path, asset, frame, clip, assemble, evaluateFrame, evaluateClip };
 }
