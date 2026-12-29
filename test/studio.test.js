@@ -29,6 +29,7 @@ function project(f, count = 1, idea = example) {
   const { id, jobId } = f.studio.create({ idea, count });
   const state = () => f.studio.snapshot(id);
   const head = slot => state().revisions.find(r => r.current && r.slot === slot);
+  const report = slot => state().evaluations.find(r => r.current && r.slot === slot);
   const act = (action, slot, changes) => f.studio.act(id, { action, revision: head(slot).id, changes });
   const approve = (...slots) => f.studio.act(id, { action: 'approve', ids: slots.map(slot => head(slot).id) });
   const all = type => state().revisions.filter(r => r.current && r.slot.startsWith(`${type}:`)).map(r => r.slot);
@@ -42,7 +43,7 @@ function project(f, count = 1, idea = example) {
     let job;
     while ((job = f.studio.claim())) await complete(job);
   }
-  return { id, jobId, state, head, act, approve, all, file, complete, drain };
+  return { id, jobId, state, head, report, act, approve, all, file, complete, drain };
 }
 
 // Decode actual MP4 frames rather than just comparing the export manifest.
@@ -53,7 +54,7 @@ function pixels(file, filter = 'scale=24:14') {
 
 test('park arc, out-of-order renders, ordered video, isolated drift repair and reference replacement', async t => {
   const f = fixture(t);
-  const { state, head, act, approve, all, file, complete, drain, jobId } = project(f, 3);
+  const { state, head, report, act, approve, all, file, complete, drain, jobId } = project(f, 3);
   assert.equal(state().jobs[0].id, jobId);
   assert.equal(state().jobs[0].status, 'queued');
   await drain();
@@ -98,6 +99,13 @@ test('park arc, out-of-order renders, ordered video, isolated drift repair and r
   assert.equal(head('export:1'), undefined);
   const bad = head(original.slot);
   assert.match(bad.issue, /shirt/);
+  const blocked = report(bad.slot);
+  assert.equal(blocked.decision, 'block');
+  assert.equal(blocked.score, 0.5);
+  assert.equal(blocked.checks[0].atMs, 1000);
+  assert.equal(blocked.expected, report('frame:1:1').observed);
+  assert.notEqual(blocked.observed, blocked.expected);
+  assert.deepEqual(blocked.revisionIds, [bad.id, ...original.inputs]);
   assert.deepEqual(bad.inputs, original.inputs);
   assert.throws(() => approve(bad.slot), /clean/);
   const shirt = rev => pixels(file(rev), 'crop=16:16:332:310,scale=2:2');
@@ -110,6 +118,9 @@ test('park arc, out-of-order renders, ordered video, isolated drift repair and r
   act('retry', bad.slot);
   await drain();
   const repaired = head(original.slot);
+  assert.equal(report(repaired.slot).decision, 'pass');
+  assert.equal(report(repaired.slot).score, 1);
+  assert.deepEqual(state().evaluations.find(r => r.revisionIds[0] === bad.id), { ...blocked, current: false });
   assert.ok(shotClean(repaired));
   assert.ok(shotClean(original));
   function shotClean(rev) { return !rev.issue && shirt(rev).every((byte, i) => i % 3 !== 0 || byte < 80); }
@@ -137,14 +148,68 @@ test('park arc, out-of-order renders, ordered video, isolated drift repair and r
   assert.ok(!oldBytes.equals(readFileSync(file(changed))));
 });
 
+test('story eval follows edited scenes, explains early reveals and keeps previous reports', async t => {
+  const f = fixture(t);
+  const { state, head, act, report, complete } = project(f, 3);
+  await complete(f.studio.claim());
+  const first = head('scene:1:1');
+  const clean = report('story:1');
+  const second = report('story:2');
+  assert.equal(clean.score, 1);
+  const future = head('series').body.episodes[1].fact;
+  act('editScene', first.slot, { ...first.body, dialogue: `Narrator: ${future}` });
+  const edited = report('story:1');
+  assert.equal(edited.decision, 'review');
+  assert.equal(edited.score, 0.75);
+  assert.ok(edited.checks.some(c => c.outcome === 'review' && c.evidence.includes(future)));
+  assert.deepEqual(edited.revisionIds, [head('series').id, head(first.slot).id, head('scene:1:2').id]);
+  assert.deepEqual(report('story:2'), second);
+  assert.deepEqual(state().evaluations.filter(r => !r.current), [{ ...clean, current: false }]);
+  f.restart();
+  assert.deepEqual(report('story:1'), edited);
+  act('editScene', first.slot, head('scene:1:2').body);
+  const problems = report('story:1').checks.filter(c => c.outcome === 'review').map(c => c.rule);
+  assert.deepEqual(problems, ['Scene progression', 'Dialogue']);
+  act('editScene', first.slot, first.body);
+  assert.equal(report('story:1').decision, 'pass');
+  assert.equal(report('story:1').score, 1);
+});
+
+test('visual eval uses the approved replacement colour and detects drift without a fault flag', async t => {
+  const f = fixture(t);
+  const { act, approve, head, report, drain } = project(f);
+  await drain();
+  const color = '#32ac78';
+  act('replaceAsset', 'asset:lead', { description: 'Green shirt', color });
+  await drain();
+  assert.equal(report('frame:1:2').expected, color);
+  assert.equal(report('frame:1:2').decision, 'pass');
+  approve('frame:1:2');
+  await drain();
+  assert.equal(report('clip:1:2').expected, color);
+  assert.equal(report('clip:1:2').score, 1);
+
+  const render = f.studio.media.clip;
+  t.mock.method(f.studio.media, 'clip', (project, frame, plan, defect, file) => {
+    assert.equal(defect, false);
+    return render(project, frame, plan, true, file);
+  });
+  act('retry', 'clip:1:2');
+  await drain();
+  assert.equal(report('clip:1:2').decision, 'block');
+  assert.equal(report('clip:1:2').checks[0].atMs, 1500);
+  assert.ok(head('clip:1:2').issue);
+});
+
 test('failed and interrupted clip jobs survive restart; duplicate and late writes cannot change selection', async t => {
   const f = fixture(t);
-  const { id, act, approve, head, state, complete, drain, file } = project(f);
+  const { id, act, approve, head, report, state, complete, drain, file } = project(f);
   await drain();
   approve('frame:1:1', 'frame:1:2');
   act('fail', 'frame:1:3');
   await complete(f.studio.claim());
   const saved = head('clip:1:1');
+  const savedReport = report(saved.slot);
   const interrupted = f.studio.claim();
   const failed = f.studio.claim();
   await assert.rejects(f.studio.perform(failed), error => {
@@ -154,6 +219,7 @@ test('failed and interrupted clip jobs survive restart; duplicate and late write
   f.restart();
   assert.ok(readFileSync(file(saved)).length > 0);
   assert.equal(head(saved.slot).id, saved.id);
+  assert.deepEqual(report(saved.slot), savedReport);
   assert.equal(state().jobs.find(j => j.id === failed.id).status, 'failed');
   const resumed = f.studio.claim();
   assert.equal(resumed.id, interrupted.id);
@@ -181,6 +247,7 @@ test('failed and interrupted clip jobs survive restart; duplicate and late write
   const updated = head('export:1');
   assert.notEqual(updated.id, exported.id);
   assert.equal(f.studio.finish(old, late), false);
+  assert.ok(!state().evaluations.some(r => r.revisionIds.includes(late[0].id)));
   assert.deepEqual(head('export:1'), updated);
   assert.equal(updated.inputs[0], saved.id);
   assert.equal(updated.inputs[1], head('clip:1:2').id);
