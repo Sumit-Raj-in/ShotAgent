@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShotAgent | Interview preparation</title>
+  <style>
+    :root {
+      --ink: #112f36;
+      --body: #273f47;
+      --green: #006a56;
+      --line: #d5e3df;
+      --mint: #e9f6f0;
+      font: 16px/1.55 "Segoe UI", Arial, sans-serif;
+      color: var(--body);
+      background: #eff4f2;
+    }
+    * { box-sizing: border-box }
+    body, h1, h2, h3, p, blockquote, ol, dl, dd, figure { margin: 0 }
+    header, main { max-width: 960px; margin: auto }
+    header, nav, .brand { display: flex; align-items: center; gap: 1.25rem }
+    header { padding: 1.25rem 1rem; justify-content: space-between; flex-wrap: wrap }
+    .brand { gap: .5rem; color: var(--ink); font-size: 1.25rem; font-weight: 750; letter-spacing: -.04em }
+    nav { flex-wrap: wrap; gap: .8rem; font-size: .9rem; font-weight: 600 }
+    a, button { color: var(--green); text-underline-offset: .25em }
+    a:not(:hover) { text-decoration: none }
+    button { background: white; border: 1px solid #9dbcb3; border-radius: .45rem; padding: .38rem .8rem; font: inherit; cursor: pointer }
+    button:hover { background: var(--mint) }
+    :focus-visible { outline: 3px solid var(--green); outline-offset: 4px }
+    main { padding: 0 1rem 2rem }
+    section {
+      padding: clamp(1.25rem, 5vw, 3.5rem);
+      margin-bottom: 1.5rem;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      scroll-margin-top: 1rem;
+    }
+    .label {
+      display: flex;
+      justify-content: space-between;
+      gap: .5rem;
+      flex-wrap: wrap;
+      padding-bottom: .65rem;
+      border-bottom: 2px solid #85c7af;
+      text-transform: uppercase;
+      font-weight: 700;
+      font-size: .76rem;
+      letter-spacing: .12em;
+      color: var(--green);
+    }
+    h1, h2, h3 { color: var(--ink); line-height: 1.2; text-wrap: balance }
+    h1, .label + h2 { margin: .5em 0; font-size: clamp(1.85rem, 4.6vw, 2.65rem); letter-spacing: -.045em }
+    #opening h2, h3 { margin: 1.4em 0 .55em; font-size: 1.24rem; letter-spacing: -.018em; color: var(--green) }
+    strong, dt { color: var(--ink); font-weight: 700 }
+    p + p { margin-top: .6em }
+    blockquote { padding: 1.1em 1.3em; background: var(--mint); border-left: 4px solid var(--green); color: var(--ink); font-size: 1.15rem }
+    ol { list-style: none; padding: 0; counter-reset: step }
+    li { position: relative; padding: .35em 0 .35em 2.6em; counter-increment: step }
+    li::before { content: counter(step, decimal-leading-zero); position: absolute; left: 0; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums }
+    figure { margin: 1rem 0 0 2.6em }
+    .timeline { display: flex; gap: 2px }
+    .timeline span { flex: 1; font-size: .88em; font-weight: 600 }
+    .timeline span::before {
+      content: "";
+      display: block;
+      height: .8rem;
+      background: linear-gradient(to right, var(--shirt) calc(100% - 2px), transparent 0) 0 0 / calc(100% / 12) 100%;
+      margin-bottom: .25rem;
+    }
+    .match { --shirt: #235dce }
+    .drift { --shirt: #ff42b8 }
+    figcaption { margin-top: .35em; font-size: .9em; color: #496469 }
+    dl > div { display: grid; grid-template-columns: 13rem 1fr; gap: 1.1rem; border-top: 1px solid var(--line); padding: .75rem 0 }
+    code { font-family: Consolas, "Courier New", monospace; font-size: .92em; overflow-wrap: anywhere }
+    dt code { display: block; font-weight: 400; color: var(--green); font-size: .86em }
+    .command { padding: .75em 1em; background: var(--ink); color: white; font-weight: 600; margin-bottom: .7em }
+    .result { border-top: 1px solid var(--line); margin-top: 1em; padding-top: .8em; font-size: .95em }
+    .result strong { color: var(--green) }
+    .top { display: block; text-align: right; margin-top: 1rem; font-size: .88rem }
+    .production { --green: #185889; --mint: #edf5fb }
+    .production .label { border-color: #94bedb }
+    .flow { display: flex; align-items: center; gap: .6em; margin: 1.2em 0; flex-wrap: wrap; color: var(--green) }
+    .flow strong { padding: .4em .8em; border-radius: .4em; background: var(--mint); color: inherit }
+    .policy { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em; margin: .8em 0 }
+    .policy p { margin: 0; border-top: 3px solid var(--signal); padding-top: .5em }
+    .policy strong { display: block; color: var(--signal) }
+    .pass { --signal: #006a56 }
+    .review { --signal: #895006 }
+    .block { --signal: #a72e39 }
+    pre { margin: .6em 0; padding: .85em 1em; background: #f1f5f7; border-left: 3px solid var(--green); white-space: pre-wrap; font: .9rem/1.45 Consolas, monospace }
+    pre code { font: inherit }
+    .checks dd strong { color: var(--green) }
+    .architecture { margin: 1.2em 0; overflow-x: auto }
+    .architecture svg { display: block; width: 100%; min-width: 650px; font: 16px Arial, sans-serif }
+    .architecture text { fill: var(--ink); text-anchor: middle }
+    .architecture .node { font-size: 19px; font-weight: 700 }
+    .architecture .arrow { fill: none; stroke: #176e60; stroke-width: 2.5; marker-end: url(#tip) }
+    .architecture .both { marker-start: url(#tip) }
+    .architecture .service { fill: #e9f6f0; stroke: #91c3b3 }
+    .architecture .data { fill: #edf5fb; stroke: #98b9d7 }
+    .architecture .core { fill: #103d38 }
+    .architecture .core text { fill: white }
+    .questions strong { display: block; margin-bottom: .1em }
+    .questions li { padding-block: .5em }
+    .questions li + li { border-top: 1px solid var(--line) }
+    .questions li:nth-child(-n+3)::before { background: var(--mint); border-radius: .25rem; padding-inline: .3em }
+    @media screen and (max-width: 700px) {
+      header { gap: .65rem }
+      nav { gap: .8rem; font-size: .86rem }
+      main { padding: 0 .5rem }
+      dl > div { grid-template-columns: 1fr; gap: .25em }
+      dt code { display: inline; margin-left: .35em }
+      li { padding-left: 2em }
+      figure { margin-left: 0 }
+      blockquote { font-size: 1.05rem; padding: .85em }
+      .policy { grid-template-columns: 1fr }
+      .flow { flex-direction: column; gap: .2em }
+      .flow span { transform: rotate(90deg) }
+      .architecture::before { content: "Scroll sideways to see the full diagram."; position: sticky; left: 0; font-size: .85em; color: var(--green) }
+    }
+    @page { size: A4; margin: 15mm 16mm }
+    @media print {
+      :root { background: white; font: 11pt/1.36 Arial, sans-serif }
+      header, .top { display: none }
+      main, section { margin: 0; padding: 0; max-width: none; border: none }
+      section + section { break-before: page }
+      h1, .label + h2 { font-size: 24pt; margin: 10pt 0 }
+      #opening h2, h3 { font-size: 14pt; margin: 12pt 0 5pt; break-after: avoid }
+      blockquote { font-size: 12.5pt; padding: 9pt 12pt }
+      li, dl > div, figure, blockquote { break-inside: avoid }
+      dl > div { grid-template-columns: 112pt 1fr; gap: 12pt; padding: 6pt 0 }
+      .checks > div { grid-template-columns: 90pt 1fr }
+      .flow { margin: 8pt 0; font-size: 10pt }
+      .policy, pre { break-inside: avoid }
+      pre { font-size: 9.5pt; line-height: 1.3; padding: 6pt 9pt }
+      .architecture { overflow: visible; margin: 8pt 0 }
+      .architecture svg { min-width: 0 }
+      .questions { font-size: 10.5pt; line-height: 1.25 }
+      .questions li { padding-block: 3pt }
+      .timeline, blockquote { print-color-adjust: exact; -webkit-print-color-adjust: exact }
+      .command { background: none; border: 1px solid var(--line); color: var(--ink) }
+    }
+  </style>
+</head>
+<body id="top">
+  <header>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#006a56"/>
+        <path d="M12 9v14l11-7z" fill="#e9f6f0"/>
+      </svg>
+      ShotAgent
+    </div>
+    <nav aria-label="Interview preparation">
+      <a href="#opening">Opening</a>
+      <a href="#components">Components</a>
+      <a href="#tests">Tests</a>
+      <a href="#agents">Production agents</a>
+      <a href="#checks">Output checks</a>
+      <a href="#eval-stack">Eval stack</a>
+      <a href="#calibration">Calibration</a>
+      <a href="#hld">HLD</a>
+      <a href="#follow-ups">Q&amp;A</a>
+      <button type="button" onclick="window.print()">Print / PDF</button>
+    </nav>
+  </header>
+  <main>
+    <section id="opening" aria-labelledby="title">
+      <div class="label"><span>ShotAgent / SDE 2 interview</span><span>01 &nbsp; Opening</span></div>
+      <h1 id="title">ShotAgent: from idea to episode</h1>
+      <h2>30-second introduction</h2>
+      <blockquote>I built ShotAgent, a local studio that turns a story idea into short video episodes. A mock writer drafts the script, and a mock director plans each shot. The creator approves a storyboard frame before rendering. Each clip records exactly which frame it used. If a shirt changes colour mid-clip, ShotAgent catches it and lets me retry that clip without rebuilding unrelated shots.</blockquote>
+      <h2>Walk through the park example</h2>
+      <ol>
+        <li><strong>Start with the story.</strong> Create the three-episode park example. In <strong>Story &amp; script</strong>, show how Yuvraj learns a batting tip, practises it and uses it in a match.</li>
+        <li><strong>Establish the reference.</strong> Show the blue shirt in <strong>References</strong>. Open <strong>Storyboard</strong>, episode 1, shot 1. Choose <strong>Approve &amp; render</strong> for that shot and play the two-second clip.</li>
+        <li><strong>Demonstrate a failure.</strong> Choose <strong>Simulate shirt drift</strong> and play the new clip. In <strong>Evals</strong>, show the first mismatch at <strong>1.00 s</strong>. Only 12 of 24 frames match, so the clip scores 50% and cannot be accepted.</li>
+        <li><strong>Repair just the clip.</strong> Choose <strong>Open shot</strong>, then <strong>Retry clip</strong>. The same approved frame now produces a clip with 24 of 24 matches. Show the blocked version in <strong>Previous reports</strong>.</li>
+      </ol>
+      <figure>
+        <div class="timeline">
+          <span class="match">0–1 s · Blue shirt</span>
+          <span class="drift">1–2 s · Pink shirt</span>
+        </div>
+        <figcaption>Blocked clip at 12 frames per second. Each bar represents one frame checked against the approved image.</figcaption>
+      </figure>
+      <h2>Why does retrying one clip work?</h2>
+      <p>Each output stores the IDs of the versions it used. A retry retires the bad clip and outputs that depend on it, not its approved input frame. The scheduler queues only missing work. After approval, the export can reuse the other clips.</p>
+      <p><strong>Exception.</strong> If the next shot uses the final frame of this clip, that shot also needs rebuilding. The rule is to rebuild dependent outputs, not always just one clip.</p>
+      <h2>What is real and what is mocked?</h2>
+      <p><strong>Real.</strong> HTTP requests, persisted jobs and approvals, version tracking, image composition, MP4 rendering, pixel comparisons and episode assembly.</p>
+      <p><strong>Mocked.</strong> Templates replace generative models. Story checks use text rules, and the visual check measures one known shirt region. Neither is a general AI judge.</p>
+      <a class="top" href="#top">Back to top ↑</a>
+    </section>
+
+    <section id="components" aria-labelledby="components-title">
+      <div class="label"><span>ShotAgent / Prototype</span><span>02 &nbsp; Components</span></div>
+      <h2 id="components-title">What each component does</h2>
+      <p>These are logical components in one Node.js application, not separate deployed services. SQLite stores workflow state. The local file system stores images and videos.</p>
+      <h3>From an idea to a shot plan</h3>
+      <dl>
+        <div>
+          <dt>Creator UI <code>public/app.js</code></dt>
+          <dd>The creator edits scripts, reviews references, approves shots and views reports. While jobs are active, the browser polls for updates every 650 ms.</dd>
+        </div>
+        <div>
+          <dt>HTTP API <code>server.js</code></dt>
+          <dd><code>POST /api/projects</code> returns <code>202 Accepted</code> with project and job IDs. The browser can check progress without waiting for rendering to finish.</dd>
+        </div>
+        <div>
+          <dt>Writer <code>story.js</code></dt>
+          <dd>Turns the idea into episode briefs, facts and editable scenes with location, action and dialogue. Each episode gets only earlier facts as history.</dd>
+        </div>
+        <div>
+          <dt>Director <code>story.js</code></dt>
+          <dd>Plans three ordered shots per episode. Each has a camera angle, duration, references and start/end states. Continuous shots must connect unless a cut is declared.</dd>
+        </div>
+      </dl>
+      <h3>From a shot plan to background work</h3>
+      <dl>
+        <div>
+          <dt>Reference manager <code>studio.js</code></dt>
+          <dd>Versions characters, locations and props. Each frame records its exact references, so changing the coach affects only shots that use that version and their dependent outputs.</dd>
+        </div>
+        <div>
+          <dt>Workflow coordinator <code>studio.js</code></dt>
+          <dd>Checks approvals and issues before scheduling. An approved frame unlocks a clip. Three accepted clips unlock the episode export. Edits retire only dependent work.</dd>
+        </div>
+        <div>
+          <dt>Job queue and workers <code>studio.js</code></dt>
+          <dd>Workers claim SQLite jobs, up to two per project and four overall. Before saving, the coordinator checks the attempt token and input versions so late results cannot replace current work.</dd>
+        </div>
+      </dl>
+      <h3>From a frame to an episode</h3>
+      <dl>
+        <div>
+          <dt>Media renderer <code>media.js</code></dt>
+          <dd>Composes the pinned artwork into a PNG storyboard frame. FFmpeg turns the approved PNG into a silent MP4. The renderer can inject a colour change for the demo.</dd>
+        </div>
+        <div>
+          <dt>Evaluators <code>evals.js</code></dt>
+          <dd>Story rules check relevance to the brief, distinct actions, dialogue and spoilers. The visual rule checks the shirt against the reference, then each video frame against the approved PNG.</dd>
+        </div>
+        <div>
+          <dt>Episode assembler <code>media.js / studio.js</code></dt>
+          <dd>Joins accepted clips in the planned shot order, not completion order. The export records the exact clip IDs used.</dd>
+        </div>
+      </dl>
+      <a class="top" href="#top">Back to top ↑</a>
+    </section>
+
+    <section id="tests" aria-labelledby="tests-title">
+      <div class="label"><span>ShotAgent / Prototype</span><span>03 &nbsp; Testing</span></div>
+      <h2 id="tests-title">How I validate code changes</h2>
+      <h3>An eval is not a code test</h3>
+      <p><strong>Eval:</strong> Did the generated shirt change colour? The evaluator measures the output and decides whether to block it.</p>
+      <p><strong>Integration test:</strong> If a known defect starts at exactly one second, does the evaluator find it, does approval fail and can the creator repair only the affected work?</p>
+      <h3>Six automated integration tests</h3>
+      <ol>
+        <li><strong>Generation, ordering and repair.</strong> Finish clips out of order and compare decoded export frames with the planned sequence. Verify the drift is blocked at 1.00 s and that repair changes only the affected clip and export. Replace a reference and check its impact.</li>
+        <li><strong>Story scoring after edits.</strong> Insert an episode 2 fact into episode 1. Expect a 75% review score and a quoted spoiler. Check repeated actions and dialogue, restart the studio and confirm that restoring the original text returns the score to 100%.</li>
+        <li><strong>Independent visual detection.</strong> Approve a green shirt and verify a clean clip passes. Make the renderer change the colour without setting a defect flag in the workflow. The evaluator must still block the three-second clip at 1.50 s.</li>
+        <li><strong>Restart and stale results.</strong> Interrupt a job and fail another. Verify recovery and retry. Deliver duplicate and late completions and check that the selected revisions remain unchanged.</li>
+        <li><strong>Scene edits and dependencies.</strong> Edit a second story. Verify unaffected shots stay intact, an inconsistent transition needs a deliberate cut, and flagging a source invalidates shots that use its final frame.</li>
+        <li><strong>Validation and API isolation.</strong> Reject invalid story history, enforce a three-attempt limit, deny cross-project job and media lookups, and verify partial media downloads.</li>
+      </ol>
+      <h3>Run locally before pushing</h3>
+      <p class="command"><code>npm.cmd test</code></p>
+      <p>Run from the project root. The Node.js test runner uses temporary SQLite databases and real FFmpeg. No running demo server, API credentials or existing projects are required.</p>
+      <p class="result"><strong>Verified on commit <code>3b2285c</code>: 6 passed, 0 failed.</strong> The browser walkthrough is separate. The repository does not enforce this command automatically on push. Test file: <code>test/studio.test.js</code>.</p>
+      <a class="top" href="#top">Back to top ↑</a>
+    </section>
+
+    <section class="production" id="agents" aria-labelledby="agents-title">
+      <div class="label"><span>ShotAgent / Proposed production design</span><span>04 &nbsp; Agents</span></div>
+      <h2 id="agents-title">Which agents do we run?</h2>
+      <blockquote>I’d use three creative agents. The Story Agent decides what happens, the Visual Director decides what it looks like, and the Video Agent makes it move. I’d evaluate each output before the next step uses it, so a bad clip doesn’t send us back to the writer.</blockquote>
+      <h3>When does each agent run?</h3>
+      <p>An agent is a role, not a permanent process. The workflow queues a job when its inputs are ready. A worker loads those exact versions, calls the appropriate model and returns a candidate. The agent cannot approve its own work.</p>
+      <dl>
+        <div>
+          <dt>Story Agent <code>Text model</code></dt>
+          <dd><strong>Once per series, then per episode.</strong> Turn the idea into an outline, characters and facts. Write each screenplay from its brief and the preceding episode’s ending state. If the script depends on that state, wait for it.</dd>
+        </div>
+        <div>
+          <dt>Visual Director <code>Text + image models</code></dt>
+          <dd><strong>Per shared asset, scene and shot.</strong> Create a versioned reference set for characters, props and places. Break scenes into ordered shots. Use approved references and the planned opening and closing states to compose keyframes.</dd>
+        </div>
+        <div>
+          <dt>Video Agent <code>Video model</code></dt>
+          <dd><strong>Per ready shot.</strong> Animate approved keyframes using the shot’s action and duration. Return a clip, not a finished episode. Independent shots can run in parallel. A shot that uses the previous clip’s last frame must wait for that clip to be accepted.</dd>
+        </div>
+      </dl>
+      <h3>What happens for three episodes?</h3>
+      <p>With three shots per episode, we need one series plan, three scripts and nine clip jobs, plus the references, shot plans and keyframes. We reuse the same character reference across all nine shots. If only shot 2 has bad motion, retry its video job with the approved frames.</p>
+      <h3>What runs without a creative agent?</h3>
+      <p><strong>Coordinator.</strong> AWS Step Functions sequences the work. SQS holds ready job IDs. Workers on ECS Fargate pick them up. PostgreSQL records versions, dependencies, jobs and approvals; S3 holds the media.</p>
+      <p><strong>Evaluator.</strong> Independent workers check each candidate against the inputs that produced it. They report evidence. The coordinator applies the decision and checks that the inputs are still current before releasing dependent work.</p>
+      <p><strong>Episode publisher.</strong> After every shot is accepted, FFmpeg packages clips in screenplay order. The publisher validates the playback playlist and segments in S3 before making the episode available through CloudFront.</p>
+      <a class="top" href="#top">Back to top ↑</a>
+    </section>
+
+    <section class="production" id="checks" aria-labelledby="checks-title">
+      <div class="label"><span>ShotAgent / Proposed production design</span><span>05 &nbsp; Output checks</span></div>
+      <h2 id="checks-title">How do we evaluate each output?</h2>
+      <p>Three agents produce six creative outputs. The publisher produces a seventh. Check each one separately so we can identify <strong>where the first mistake occurred</strong>. Use code for exact rules and a separate model or human for judgement.</p>
+      <h3>Story Agent · Does the story make sense?</h3>
+      <dl class="checks">
+        <div>
+          <dt>Series plan <code>series</code></dt>
+          <dd><strong>Code:</strong> Check episode count, unique positions and when each fact is introduced. <strong>Text judge:</strong> Compare the outline with the premise. Does each episode advance the goal? If two episodes repeat the same lesson without progress, quote both briefs for review.</dd>
+        </div>
+        <div>
+          <dt>Screenplay <code>screenplay</code></dt>
+          <dd><strong>Code:</strong> Require ordered scenes and valid character IDs. Reject future facts listed as prior knowledge. <strong>Text judge:</strong> Compare dialogue and actions with earlier facts and the starting state. Cite the line if Yuvraj recalls a lesson he has not yet received.</dd>
+        </div>
+      </dl>
+      <h3>Visual Director · Does the image match the plan?</h3>
+      <dl class="checks">
+        <div>
+          <dt>References <code>asset</code></dt>
+          <dd><strong>Code:</strong> Verify the image decodes and belongs to the requested character, location or prop ID. <strong>Visual judge:</strong> Compare it with the description and approved views. A creator approves the first reference; later checks use that exact version.</dd>
+        </div>
+        <div>
+          <dt>Shot list <code>shot</code></dt>
+          <dd><strong>Code:</strong> Validate shot order, duration, scene links and asset IDs. For continuous shots, match the preceding end state to the next start. An explicit cut permits a jump. <strong>Text judge:</strong> Check that the shots cover the important actions in the script.</dd>
+        </div>
+        <div>
+          <dt>Keyframes <code>frame</code></dt>
+          <dd><strong>Code:</strong> Verify pinned reference versions and image dimensions. <strong>Visual judge:</strong> Compare character crops with references and the full frame with the shot state. A correct blue shirt is not enough if Yuvraj is standing when the shot starts seated.</dd>
+        </div>
+      </dl>
+      <h3>Video Agent · Does the action stay correct over time?</h3>
+      <dl class="checks">
+        <div>
+          <dt>Rendered clip <code>clip</code></dt>
+          <dd><strong>Code:</strong> Decode the clip and check duration and format. <strong>Video judge:</strong> Compare the first, middle, last and regularly sampled frames with approved keyframes. Track clothing, identity and motion. Inspect more frames around changes; record the first bad timestamp. A hidden shirt needs review, not a guessed match.</dd>
+        </div>
+      </dl>
+      <h3>Publisher · Is this the approved episode?</h3>
+      <dl class="checks">
+        <div>
+          <dt>Final export <code>export</code></dt>
+          <dd><strong>Code only:</strong> Match the ordered list of accepted clip IDs against the approved timeline. Require every planned shot exactly once. Decode the output, verify duration and check playback across joins. If the order is wrong, rebuild the export, not the clips.</dd>
+        </div>
+      </dl>
+      <a class="top" href="#top">Back to top ↑</a>
+    </section>
+
+    <section class="production" id="eval-stack" aria-labelledby="eval-title">
+      <div class="label"><span>ShotAgent / Proposed production design</span><span>06 &nbsp; Eval stack</span></div>
+      <h2 id="eval-title">How does the system make a decision?</h2>
+      <div class="flow" aria-label="Evaluation sequence">
+        <strong>Candidate</strong><span aria-hidden="true">→</span>
+        <strong>Rule checks</strong><span aria-hidden="true">→</span>
+        <strong>Quality judge</strong><span aria-hidden="true">→</span>
+        <strong>Decision</strong><span aria-hidden="true">→</span>
+        <strong>Workflow</strong>
+      </div>
+      <ol>
+        <li><strong>Freeze the inputs.</strong> Evaluate a specific revision with the exact script, shot and reference versions used to create it. Never compare an old clip with today’s newly edited reference.</li>
+        <li><strong>Run cheap checks first.</strong> Use JSON Schema for structure, database lookups for IDs and approval state, and FFprobe / FFmpeg for media metadata and decoding. Stop on a hard failure before paying for a model call.</li>
+        <li><strong>Judge what code cannot decide.</strong> Give a separate language model the brief, allowed facts and script. Give a vision or video model reference images, expected actions and sampled frames. Require a verdict per criterion with a quote, frame or timestamp.</li>
+        <li><strong>Apply a versioned policy.</strong> A rubric defines what to check and what counts as failure. A confirmed critical defect overrides a high score. The evaluator returns a report; the coordinator owns retries, approvals and release.</li>
+      </ol>
+      <div class="policy">
+        <p class="pass"><strong>Pass</strong>All required checks pass. Keep any required creator approval before continuing.</p>
+        <p class="review"><strong>Review</strong>The evidence is ambiguous or judges disagree. Pause the affected work for a human.</p>
+        <p class="block"><strong>Block</strong>A hard rule or confirmed critical check fails. Hold dependent work and fix the failed output.</p>
+      </div>
+      <h3>Worked example: why can 92% still fail?</h3>
+      <p>In this production example, 23 of 25 visible shirt samples match the approved frame. Two clearly show a forbidden colour change. The match rate is 0.92, but the wardrobe rule blocks the clip. This is a different example from the 12/24 demo.</p>
+      <pre aria-label="Proposed internal evaluation request"><code>POST /internal/v1/evals
+X-Project-Id: P1
+Idempotency-Key: C4:wardrobe-1
+
+{"revisionId":"C4", "inputRevisionIds":["F1"],
+ "stage":"clip", "rubricVersion":"wardrobe-1"}</code></pre>
+      <pre aria-label="Example successful response that blocks the clip"><code>HTTP 200
+{"revisionId":"C4", "decision":"block", "score":0.92,
+ "checks":[{"rule":"wardrobe", "outcome":"block", "atMs":1000,
+            "evidence":"The shirt changes from blue to pink."}]}</code></pre>
+      <p><strong>HTTP 200 means the check ran, not that the clip passed.</strong> Keep frame F1 and regenerate only the faulty clip. If the evaluator times out, retry the evaluation of C4 with the same key, not the paid video render. Never treat a missing report as a pass.</p>
+      <a class="top" href="#top">Back to top ↑</a>
+    </section>
+
+    <section class="production" id="calibration" aria-labelledby="calibration-title">
+      <div class="label"><span>ShotAgent / Proposed production design</span><span>07 &nbsp; Calibration</span></div>
+      <h2 id="calibration-title">How do we know the judges work?</h2>
+      <p>There are two different questions. <strong>Generator quality:</strong> how often does the agent produce a good result? <strong>Evaluator quality:</strong> how often does the judge agree with a human about that result? A high pass rate alone answers neither.</p>
+      <h3>Example: teach the judge what a spoiler is</h3>
+      <blockquote>Use only the episode brief, facts known before this scene and the supplied dialogue. Does the speaker claim to know something that has not happened yet? Quote the line and identify the conflicting fact. If the evidence is incomplete, return review.</blockquote>
+      <p>Suppose the coach gives the first lesson in scene 2. These lines all occur in scene 1:</p>
+      <dl>
+        <div>
+          <dt>Pass</dt>
+          <dd>“Could you teach me to time the ball?” The character is asking for help, not claiming prior knowledge.</dd>
+        </div>
+        <div>
+          <dt>Review</dt>
+          <dd>“I remember that tip.” The line does not identify the tip. Show the surrounding dialogue to a reviewer.</dd>
+        </div>
+        <div>
+          <dt>Block after confirmation</dt>
+          <dd>“Thanks for the lesson you just gave me.” If the script confirms there has been no lesson, correct the scene before spending money on its frames.</dd>
+        </div>
+      </dl>
+      <h3>Before release: test against human decisions</h3>
+      <ol>
+        <li><strong>Build a labelled set for each output.</strong> Reviewers mark good, bad and ambiguous cases and record the evidence. Include intentional cuts, approved wardrobe changes, occlusion and brief drift. Resolve disagreements with a second reviewer.</li>
+        <li><strong>Test each stage in isolation.</strong> Feed the same approved inputs to old and new models. Tune thresholds on a development set, then compare with human labels on unseen examples. Also run whole episodes to catch failures between stages.</li>
+        <li><strong>Measure both kinds of error.</strong> Suppose 20 clips really have defects. The judge flags 19 of them and 2 clean clips. <strong>Recall = 19/20 = 95%</strong>: it missed one defect. <strong>Precision = 19/21 ≈ 90.5%</strong>: two flags were false alarms. These numbers are illustrative, not measured results.</li>
+      </ol>
+      <h3>After release: look for missed defects</h3>
+      <p>Save each report in PostgreSQL with input IDs, model, prompt and rubric versions. Keep evidence clips or frames in S3. Let reviewers inspect failures and a random sample of passes; reviewing only flagged clips hides missed defects.</p>
+      <p>Roll out a new version to a small share of traffic. Compare human-confirmed defects, creator rejections, evaluation latency and cost per accepted minute with the prior version. Pause or roll back on a quality regression, even when every API call succeeds.</p>
+      <a class="top" href="#top">Back to top ↑</a>
+    </section>
+
+    <section class="production" id="hld" aria-labelledby="hld-title">
+      <div class="label"><span>ShotAgent / Proposed production design</span><span>08 &nbsp; High-level design</span></div>
+      <h2 id="hld-title">The production HLD in 60 seconds</h2>
+      <p><strong>Start here:</strong> the API handles short requests. Background workers do the slow generation. Only the coordinator decides which version can move forward.</p>
+      <figure class="architecture" tabindex="0" aria-label="Production architecture diagram">
+        <svg viewBox="0 0 824 296" role="img" aria-labelledby="map-title map-desc">
+          <title id="map-title">ShotAgent production architecture</title>
+          <desc id="map-desc">The creator talks to the project API and coordinator, which stores workflow state in PostgreSQL. Ready job IDs go through SQS to workers. Workers call AI providers, read and write private S3 media and report results to the coordinator. CloudFront delivers approved videos to the creator.</desc>
+          <defs>
+            <marker id="tip" markerWidth="5" markerHeight="6" refX="4" refY="3" orient="auto-start-reverse">
+              <path d="M0 0L5 3L0 6Z" fill="#176e60"/>
+            </marker>
+          </defs>
+          <g class="arrow both">
+            <path d="M218 38H276"/>
+            <path d="M548 38H606"/>
+            <path d="M218 258H276"/>
+            <path d="M548 258H606"/>
+          </g>
+          <g class="arrow">
+            <path d="M377 75V112"/>
+            <path d="M377 181V218"/>
+            <path d="M516 221V78"/>
+            <path d="M107 221V78"/>
+          </g>
+          <text x="174" y="143">Signed</text><text x="174" y="163">playback</text>
+          <text x="611" y="143">Results and</text><text x="611" y="163">eval reports</text>
+          <rect class="service" x="2" y="2" width="210" height="72" rx="12"/>
+          <text class="node" x="107" y="32">Creator web app</text>
+          <text x="107" y="55">Idea, status, approvals</text>
+          <g class="core">
+            <rect x="282" y="2" width="260" height="72" rx="12"/>
+            <text class="node" x="412" y="32">Project API + coordinator</text>
+            <text x="412" y="55">Access, quotas, workflow</text>
+          </g>
+          <rect class="data" x="612" y="2" width="210" height="72" rx="12"/>
+          <text class="node" x="717" y="32">PostgreSQL</text>
+          <text x="717" y="55">Jobs, versions, approvals</text>
+          <rect class="service" x="282" y="116" width="190" height="64" rx="12"/>
+          <text class="node" x="377" y="143">SQS queue</text>
+          <text x="377" y="165">Ready job IDs</text>
+          <rect class="service" x="2" y="222" width="210" height="72" rx="12"/>
+          <text class="node" x="107" y="252">S3 + CloudFront</text>
+          <text x="107" y="275">Private media, delivery</text>
+          <g class="core">
+            <rect x="282" y="222" width="260" height="72" rx="12"/>
+            <text class="node" x="412" y="252">Worker pool</text>
+            <text x="412" y="275">Generate, evaluate, assemble</text>
+          </g>
+          <rect class="data" x="612" y="222" width="210" height="72" rx="12"/>
+          <text class="node" x="717" y="252">AI providers</text>
+          <text x="717" y="275">Text, image, video</text>
+        </svg>
+        <figcaption>Draw the top row first, then the queue and workers. Finish with the return path for results and the separate playback path for large files.</figcaption>
+      </figure>
+      <h3>Walk the interviewer through one request</h3>
+      <ol>
+        <li><strong>Submit.</strong> The creator sends an idea. The API checks company sign-in, project access and quotas. It saves the project and first job in PostgreSQL, then returns a job ID immediately.</li>
+        <li><strong>Generate.</strong> The coordinator sends ready jobs to SQS. Workers call the Story Agent and Visual Director to produce scripts, references and storyboard frames. Media goes to S3, not through the queue.</li>
+        <li><strong>Approve and render.</strong> When the creator approves a frame, a video worker renders that shot. Independent shots run in parallel. Evaluators check the result against its exact inputs. A faulty clip can be retried without rewriting the story.</li>
+        <li><strong>Publish.</strong> Once every required clip is accepted, the publisher assembles them in shot order. The API authorises playback and CloudFront serves the episode from private storage.</li>
+      </ol>
+      <h3>Three API calls to remember</h3>
+      <p><code>POST /api/projects</code> → <code>202 Accepted</code> with <code>{"id":"P1","jobId":"J1"}</code>. The work is saved, not finished.</p>
+      <p><code>GET /api/projects/P1</code> → progress, current revisions and evaluation reports. Start with polling; slow it down when the project is idle.</p>
+      <p><code>POST /api/projects/P1/actions</code> with <code>{"action":"approve","ids":["F1"]}</code> → approve that exact frame only if it is still current and eligible.</p>
+      <p class="result"><strong>Short on time?</strong> Rehearse the <a href="#follow-ups">first three follow-ups</a>: reliable scheduling, duplicate renders and stale results.</p>
+      <a class="top" href="#top">Back to top ↑</a>
+    </section>
+
+    <section class="production" id="follow-ups" aria-labelledby="questions-title">
+      <div class="label"><span>ShotAgent / Proposed production design</span><span>09 &nbsp; HLD follow-ups</span></div>
+      <h2 id="questions-title">Questions to rehearse</h2>
+      <p>Start with the first three. They cover what happens when a request succeeds, a worker fails or a creator changes their mind while a render is running.</p>
+      <ol class="questions">
+        <li><strong>Why do we need both PostgreSQL and a queue? What if the API crashes between writes?</strong>
+          PostgreSQL records what should happen. SQS delivers work and absorbs bursts. Save the job and an outgoing event in one database transaction. A relay sends unsent events after a restart. This is the transactional outbox pattern.</li>
+        <li><strong>What if the video provider accepted a paid render but its response timed out?</strong>
+          Keep our job ID J42 separate from the provider’s V9. If V9 is known, poll it. Otherwise look up or retry the same submission with the same idempotency key. If the provider supports neither, pause for reconciliation instead of risking a second charge.</li>
+        <li><strong>What if the creator replaces frame F1 while its clip is rendering?</strong>
+          On completion, check the active attempt token and all pinned input IDs in one transaction. If F2 has replaced F1, mark the old result obsolete. A repeated callback for a completed attempt cannot select another result.</li>
+        <li id="postgresql"><strong>Why PostgreSQL instead of SQLite in production? What are the tradeoffs?</strong>
+          SQLite suits the local demo but allows one writer at a time. PostgreSQL lets workers update different shots concurrently. In one transaction, lock the shot, check F1 is still current, and save its approval, render job and outbox event together. Foreign keys link clips to frame versions. The costs are running a database service, contention on busy rows and a primary that can become a write bottleneck. Keep transactions short and render outside them.</li>
+        <li><strong>Why use a workflow coordinator as well as workers?</strong>
+          Step Functions sequences dependencies and waits for approvals without occupying a worker. SQS distributes ready jobs. Workers produce candidates; the coordinator checks approvals and records the selected revision in PostgreSQL.</li>
+        <li><strong>What if shots finish in the order 3, 1, 2?</strong>
+          Completion order never defines playback. Pin a timeline of accepted clip IDs in positions 1, 2, 3. Check for missing or duplicate positions and recheck the timeline version before publishing, in case a creator edited it during assembly.</li>
+        <li><strong>Why not regenerate the whole episode after shirt drift?</strong>
+          Follow stored input IDs from the faulty clip to its dependants. Reuse the approved frame and unaffected clips. Rebuild the export and any later shot that actually used the bad clip’s final frame. A failed eval request alone only needs an eval retry.</li>
+        <li><strong>What breaks first at 10× traffic? How would you size it?</strong>
+          Assume 1,000 projects/day × 9 shots × 1.2 attempts = 10,800 renders/day, or 0.125/sec. At 10× peak, 1.25/sec × 30 seconds per render means about 38 concurrent renders. Scale by queue age, cap work per project and respect provider quotas.</li>
+        <li><strong>How do you protect unpublished videos?</strong>
+          Require company sign-in and check project permissions on every operation. Keep S3 private. Issue short-lived CloudFront signed URLs or signed cookies for authorised playback, so the API need not stream large video files.</li>
+        <li><strong>How would you detect an incident if all APIs return HTTP 200?</strong>
+          Monitor the age of the oldest waiting job, time to first frame and export, and creator rejections by model version. If rejections rise after a model rollout, pause it, compare human-reviewed samples and revert the model if confirmed.</li>
+      </ol>
+      <a class="top" href="#top">Back to top ↑</a>
+    </section>
+  </main>
+</body>
+</html>
